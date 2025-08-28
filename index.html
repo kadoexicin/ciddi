@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<title>Kadoex Profesyonel Neon Tic Tac Toe</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+/* ----------------------- Genel Stil ----------------------- */
+body {
+  margin:0; padding:0;
+  background: linear-gradient(120deg,#0f0c29,#302b63,#24243e);
+  font-family:'Arial Black',sans-serif;
+  color:white; text-align:center; overflow:hidden;
+  display:flex; flex-direction:column; align-items:center;
+}
+
+/* ------------------- Açılış Mesaj ------------------------ */
+#messages{
+  margin-top:50px; font-size:22px; min-height:120px;
+  text-shadow:0 0 5px #fff,0 0 10px #0ff; 
+  transition: all 0.5s ease-in-out;
+}
+
+/* -------------------- Yıldız Animasyonu ------------------ */
+.star{
+  position:absolute; background:white; border-radius:50%; opacity:0.8;
+  animation:fall linear infinite;
+}
+@keyframes fall{from{transform:translateY(-10px);}to{transform:translateY(100vh);}}
+
+/* -------------------- Neon Butonlar ---------------------- */
+button{
+  padding:12px 25px; font-size:18px; margin-top:20px; border:none;
+  border-radius:8px; cursor:pointer;
+  box-shadow:0 0 10px #0ff,0 0 20px #0ff;
+  transition:0.3s all;
+}
+button:hover{
+  transform:scale(1.05);
+  box-shadow:0 0 25px #ff0,0 0 50px #f0f,0 0 75px #0ff;
+}
+#startBtn{background:#ff4444;color:white;}
+#restartBtn{display:none;background:#00ccff;color:white;}
+
+/* -------------------- Oyun Alanı ------------------------ */
+#game{display:none; margin-top:20px; width:95%; max-width:600px;}
+.board{
+  display:grid; grid-template-columns:repeat(5,1fr); grid-template-rows:repeat(5,1fr);
+  gap:5px; margin:auto;
+}
+.cell{
+  background:#111; border:2px solid #555; font-size:2.5rem; 
+  display:flex; justify-content:center; align-items:center; 
+  cursor:pointer; color:white; transition:0.3s; text-shadow:0 0 5px #fff;
+  min-height:60px;
+}
+.cell:hover{
+  transform:scale(1.1);
+  box-shadow:0 0 25px #0ff,0 0 50px #f0f,0 0 75px #ff0;
+  animation:neonColor 2s infinite;
+}
+
+/* Neon animasyonu */
+@keyframes neonColor{
+  0%{text-shadow:0 0 5px #0ff;}
+  25%{text-shadow:0 0 10px #f0f;}
+  50%{text-shadow:0 0 15px #ff0;}
+  75%{text-shadow:0 0 20px #0f0;}
+  100%{text-shadow:0 0 25px #0ff;}
+}
+
+/* Kazanan neon efekt */
+.win{animation:neonColor 1s infinite alternate;}
+
+/* -------------------- Skor Tablosu ---------------------- */
+#scoreboard{
+  margin-top:15px; font-size:18px; font-weight:bold;
+  color:#ffcc00; text-shadow:0 0 10px #ffcc00;
+  display:flex; justify-content:space-around;
+}
+
+/* -------------------- Kazanan Mesaj ---------------------- */
+#winner{
+  margin-top:15px; font-size:22px; font-weight:bold; animation:neonColor 1s infinite alternate;
+}
+
+/* -------------------- Patlama Efekti -------------------- */
+.particle{
+  position:absolute; border-radius:50%; pointer-events:none; animation:particleMove 0.7s forwards;
+}
+@keyframes particleMove{to{transform:translate(var(--x), var(--y)); opacity:0;}}
+
+/* -------------------- Mobil Uyumluluk ------------------- */
+@media(max-width:500px){
+  .cell{font-size:2rem; min-height:50px;}
+  button{font-size:16px;}
+  #messages{font-size:18px;}
+}
+</style>
+</head>
+<body>
+
+<div id="messages"></div>
+<button id="startBtn" style="display:none;">🎮 Neon Oyun Başlat 🎮</button>
+
+<div id="game">
+  <div id="scoreboard">
+    🧑 Sen: <span id="playerScore">0</span> | 🤖 Bilgisayar: <span id="computerScore">0</span> | 🤝 Beraberlik: <span id="drawScore">0</span>
+  </div>
+  <div class="board" id="board"></div>
+  <div id="winner"></div>
+  <button id="restartBtn">🔄 Yeniden Oyna</button>
+</div>
+
+<!-- Sesler ve Arka Plan Müziği -->
+<audio id="clickSound" src="https://freesound.org/data/previews/256/256113_3263906-lq.mp3"></audio>
+<audio id="winSound" src="https://freesound.org/data/previews/331/331912_3248244-lq.mp3"></audio>
+<audio id="drawSound" src="https://freesound.org/data/previews/331/331912_3248244-lq.mp3"></audio>
+<audio id="bgMusic" src="https://freesound.org/data/previews/502/502260_5121236-lq.mp3" loop autoplay></audio>
+
+<script>
+const messages=["⚡ BU SİTE EDO (EDİZ) TARAFINDAN KADOEX’E ÖZEL HAZIRLANMIŞTIR ⚡",
+                "🌟 Selam Kadoex Abe İyi Akşamlar 🌟",
+                "Bu senin için kodladığım site",
+                "🔥 Abi büyük hayranınım, inşallah 1 milyon olursun 🔥"];
+let msgIndex=0,charIndex=0;
+const msgDiv=document.getElementById("messages");
+const startBtn=document.getElementById("startBtn");
+const restartBtn=document.getElementById("restartBtn");
+let playerScore=0,computerScore=0,drawScore=0;
+const playerScoreEl=document.getElementById("playerScore");
+const computerScoreEl=document.getElementById("computerScore");
+const drawScoreEl=document.getElementById("drawScore");
+const bgMusic=document.getElementById("bgMusic");
+
+function typeWriter(){
+  if(msgIndex<messages.length){
+    if(charIndex<messages[msgIndex].length){
+      msgDiv.innerHTML+=messages[msgIndex].charAt(charIndex);
+      charIndex++;
+      setTimeout(typeWriter,50);
+    }else{
+      msgDiv.innerHTML+="<br><br>";
+      charIndex=0;
+      msgIndex++;
+      setTimeout(typeWriter,800);
+    }
+  }else{startBtn.style.display="inline-block";}
+}
+typeWriter();
+
+function createStar(){
+  const star=document.createElement("div");
+  star.classList.add("star");
+  document.body.appendChild(star);
+  const size=Math.random()*3+1;
+  star.style.width=star.style.height=size+"px";
+  star.style.left=Math.random()*window.innerWidth+"px";
+  star.style.top="-10px";
+  const duration=Math.random()*3+2;
+  star.style.animationDuration=duration+"s";
+  setTimeout(()=>{star.remove();},duration*1000);
+}
+setInterval(createStar,100);
+
+const boardDiv=document.getElementById("board");
+const winnerDiv=document.getElementById("winner");
+let board,currentPlayer;
+
+function playSound(type){
+  if(type==="click") document.getElementById("clickSound").play();
+  if(type==="win") document.getElementById("winSound").play();
+  if(type==="draw") document.getElementById("drawSound").play();
+}
+
+// Patlama efekti
+function particleEffect(x,y){
+  for(let i=0;i<20;i++){
+    const p=document.createElement("div");
+    p.className="particle";
+    p.style.width="5px"; p.style.height="5px";
+    p.style.background=["#ff0","#f0f","#0ff","#0f0","#f00"][Math.floor(Math.random()*5)];
+    p.style.left=x+"px"; p.style.top=y+"px";
+    const angle=Math.random()*2*Math.PI;
+    const distance=Math.random()*50+20;
+    p.style.setProperty("--x",distance*Math.cos(angle)+"px");
+    p.style.setProperty("--y",distance*Math.sin(angle)+"px");
+    document.body.appendChild(p);
+    setTimeout(()=>p.remove(),700);
+  }
+}
+
+function startGame(){
+  board=Array(25).fill(null);
+  currentPlayer="X";
+  winnerDiv.innerText="";
+  restartBtn.style.display="none";
+  renderBoard();
+}
+
+function renderBoard(){
+  boardDiv.innerHTML="";
+  board.forEach((cell,i)=>{
+    const cellDiv=document.createElement("div");
+    cellDiv.className="cell";
+    cellDiv.innerText=cell?cell:"";
+    cellDiv.onclick=()=>makeMove(i,cellDiv);
+    boardDiv.appendChild(cellDiv);
+  });
+}
+
+function makeMove(i,cellDiv){
+  if(!board[i] && !checkWinner()){
+    board[i]=currentPlayer;
+    playSound("click");
+    const rect=cellDiv.getBoundingClientRect();
+    particleEffect(rect.left+rect.width/2, rect.top+rect.height/2);
+
+    if(checkWinner()){
+      highlightWinner();
+      winnerDiv.innerText=currentPlayer==="X"?"🎉 Tebrikler! Sen Kazandın! 🎉":"🤖 Bilgisayar Kazandı!";
+      if(currentPlayer==="X") playerScore++; else computerScore++;
+      updateScore();
+      playSound("win");
+      restartBtn.style.display="inline-block";
+    }else if(board.every(c=>c)){
+      winnerDiv.innerText="🤝 Berabere!";
+      drawScore++;
+      updateScore();
+      playSound("draw");
+      restartBtn.style.display="inline-block";
+    }else{
+      currentPlayer=currentPlayer==="X"?"O":"X";
+      if(currentPlayer==="O") setTimeout(aiMove,300);
+    }
+    renderBoard();
+  }
+}
+
+// Basit AI
+function aiMove(){
+  let emptyCells=board.map((v,i)=>v===null?i:null).filter(v=>v!==null);
+  if(emptyCells.length>0){
+    let move=emptyCells[Math.floor(Math.random()*emptyCells.length)];
+    board[move]="O";
+    const cellDiv=boardDiv.children[move];
+    const rect=cellDiv.getBoundingClientRect();
+    particleEffect(rect.left+rect.width/2, rect.top+rect.height/2);
+
+    if(checkWinner()){
+      highlightWinner();
+      winnerDiv.innerText="🤖 Bilgisayar Kazandı!";
+      computerScore++;
+      updateScore();
+      playSound("win");
+      restartBtn.style.display="inline-block";
+    }else if(board.every(c=>c)){
+      winnerDiv.innerText="🤝 Berabere!";
+      drawScore++;
+      updateScore();
+      playSound("draw");
+      restartBtn.style.display="inline-block";
+    }
+    currentPlayer="X";
+    renderBoard();
+  }
+}
+
+// Kazanan kontrolü (3 hücre 5x5)
+function checkWinner(){
+  const wins=[];
+  for(let r=0;r<5;r++) for(let c=0;c<=2;c++) wins.push([r*5+c,r*5+c+1,r*5+c+2]);
+  for(let c=0;c<5;c++) for(let r=0;r<=2;r++) wins.push([r*5+c,(r+1)*5+c,(r+2)*5+c]);
+  for(let r=0;r<=2;r++) for(let c=0;c<=2;c++) wins.push([r*5+c,(r+1)*5+c+1,(r+2)*5+c+2]);
+  for(let r=0;r<=2;r++) for(let c=2;c<5;c++) wins.push([r*5+c,(r+1)*5+c-1,(r+2)*5+c-2]);
+  for(let combo of wins){
+    const [a,b,c]=combo;
+    if(board[a] && board[a]===board[b] && board[a]===board[c]) return combo;
+  }
+  return null;
+}
+
+function highlightWinner(){
+  const combo=checkWinner();
+  if(combo){
+    const cells=boardDiv.querySelectorAll(".cell");
+    combo.forEach(i=>cells[i].classList.add("win"));
+    // Kazanma confetti efekti
+    const rect=boardDiv.getBoundingClientRect();
+    for(let i=0;i<100;i++){
+      const p=document.createElement("div");
+      p.className="particle";
+      p.style.width="7px"; p.style.height="7px";
+      p.style.background=["#ff0
